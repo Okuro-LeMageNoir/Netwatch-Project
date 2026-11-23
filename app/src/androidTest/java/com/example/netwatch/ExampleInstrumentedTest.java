@@ -10,6 +10,12 @@ import org.junit.runner.RunWith;
 
 import static org.junit.Assert.*;
 
+import com.example.netwatch.infra.env;
+import com.google.firebase.Firebase;
+import com.google.firebase.auth.OAuthProvider;
+import com.google.firebase.database.DatabaseReference;
+import com.google.firebase.database.FirebaseDatabase;
+
 /**
  * Instrumented test, which will execute on an Android device.
  *
@@ -22,5 +28,10 @@ public class ExampleInstrumentedTest {
         // Context of the app under test.
         Context appContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
         assertEquals("com.example.netwatch", appContext.getPackageName());
+
+        //? Authentification ________________________________________________
+        OAuthProvider.Builder provider = OAuthProvider.newBuilder("github.com");
+        provider.addCustomParameter("login", env.required("GIT_EMAIL") );
+        //? ==============================================================
     }
 }

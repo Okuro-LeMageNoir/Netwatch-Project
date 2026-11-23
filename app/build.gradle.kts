@@ -1,7 +1,8 @@
 plugins {
     alias(libs.plugins.android.application)
-}
+    id("com.google.gms.google-services")
 
+}
 android {
     namespace = "com.example.netwatch"
     compileSdk {
@@ -36,6 +37,9 @@ android {
             excludes += "/META-INF/NOTICE.md"
         }
     }
+    buildFeatures {
+        viewBinding = true
+    }
 
 }
 
@@ -44,8 +48,25 @@ dependencies {
     implementation(libs.appcompat)
     implementation(libs.commons.lang3)
     implementation(libs.constraintlayout)
+    implementation(libs.firebase.auth)
+    implementation(libs.firebase.database)
+    implementation(libs.lifecycle.livedata.ktx)
+    implementation(libs.lifecycle.viewmodel.ktx)
     implementation(libs.material)
     testImplementation(libs.junit)
     androidTestImplementation(libs.espresso.core)
     androidTestImplementation(libs.ext.junit)
+
+    //Dépendences FireBase =========================================================
+    implementation("com.google.firebase:firebase-analytics")
+    implementation("com.google.firebase:firebase-database:23.0.0")
+    implementation("com.google.firebase:firebase-auth:25.0.0")
+
+    //Dépendences pour l'Authentification   _______________________________________
+    // Import the BoM for the Firebase platform
+    implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
+
+    // Add the dependency for the Firebase Authentication library
+    // When using the BoM, you don't specify versions in Firebase library dependencies
+    implementation("com.google.firebase:firebase-auth")
 }
