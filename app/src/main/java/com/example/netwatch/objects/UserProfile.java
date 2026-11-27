@@ -4,7 +4,7 @@ package com.example.netwatch.objects;
 public class UserProfile {
 
     //? Object that contain SNMPv3 credentials for any SNMPv3 message
-    //? May be stocked by the app in local of beyond :p
+    //? May be stocked by the app in local or beyond :p
 
 
     //* Variables   _______________________________
