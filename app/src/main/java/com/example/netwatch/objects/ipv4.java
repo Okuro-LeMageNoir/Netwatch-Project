@@ -4,6 +4,9 @@ import org.apache.commons.lang3.StringUtils;
 
 import androidx.annotation.NonNull;
 
+import java.lang.reflect.Array;
+import java.util.Arrays;
+import java.util.stream.Collectors;
 
 
 //* Record pour stocker les addresses Ip
@@ -26,7 +29,7 @@ public record ipv4(Short[] address, Short mask) {
         //* ===========================
 
         if (StringUtils.countMatches(ip,".") == 4 ){
-            String[] ip_splited = ip.split(".");
+            String[] ip_splited = ip.split("\\.");
 
             for(int i = 0 ; i < result.length; i++){
                 result[i] = Short.parseShort( ip_splited[i] );
@@ -47,7 +50,10 @@ public record ipv4(Short[] address, Short mask) {
     @NonNull
     @Override
     public String toString() {
-        String str = String.join(this.getAddress().toString(), ".");
+        //String str = String.join(this.getAddress().toString(), ".");
+        String str = Arrays.stream(getAddress() )
+                                .map(String::valueOf)
+                                .collect( Collectors.joining(".") );
         //; passe le tableau en format X.X.X.X et en String
 
         return str+"/"+this.getMask().toString();
