@@ -57,24 +57,6 @@
         app:srcCompat="@mipmap/ic_launcher"
         tools:srcCompat="@tools:sample/avatars" />
 
-    <ScrollView
-        android:layout_width="409dp"
-        android:layout_height="468dp"
-        android:layout_marginStart="4dp"
-        android:layout_marginTop="35dp"
-        android:layout_marginEnd="4dp"
-        android:background="#403B40"
-        android:backgroundTintMode="src_in"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/toolbar">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical" />
-    </ScrollView>
-
     <ImageButton
         android:id="@+id/disconnect"
         android:layout_width="67dp"
@@ -87,5 +69,16 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
         app:srcCompat="@drawable/deconnection" />
+
+    <androidx.fragment.app.FragmentContainerView
+        android:id="@+id/fragmentContainerView"
+        android:name="com.example.netwatch.ui.fragment_machine"
+        android:layout_width="365dp"
+        android:layout_height="454dp"
+        app:layout_constraintBottom_toTopOf="@+id/imageButton2"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintHorizontal_bias="0.489"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/disconnect" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

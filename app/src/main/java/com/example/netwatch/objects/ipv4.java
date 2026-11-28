@@ -27,8 +27,8 @@ public record ipv4(Short[] address, Short mask) {
         //* Variables   _________________
         Short[] result = new Short[4];
         //* ===========================
-
-        if (StringUtils.countMatches(ip,".") == 4 ){
+        int count = StringUtils.countMatches(ip,".");
+        if   (count== 3 ){
             String[] ip_splited = ip.split("\\.");
 
             for(int i = 0 ; i < result.length; i++){

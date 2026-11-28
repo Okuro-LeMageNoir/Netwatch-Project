@@ -11,9 +11,20 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.netwatch.infra.activity;
+import com.example.netwatch.infra.adapters.adapter_machine;
+import com.example.netwatch.infra.snmpWalker;
+import com.example.netwatch.objects.Machine;
+import com.example.netwatch.objects.UserProfile;
+import com.example.netwatch.objects.ipv4;
 import com.google.firebase.auth.FirebaseAuth;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 public class HomePage extends AppCompatActivity {
     private FirebaseAuth mAuth = FirebaseAuth.getInstance();
@@ -31,6 +42,7 @@ public class HomePage extends AppCompatActivity {
             //userEmail = getIntent().getStringExtra("userEmail")
             userEmail = FirebaseAuth.getInstance().getCurrentUser().getEmail();
             setUserInfo((userEmail));
+            testmachine();
 
             return insets;
         });
@@ -62,4 +74,24 @@ public class HomePage extends AppCompatActivity {
         textview.setText(userEmail);
     }
     //! ___________________________________________
+
+    private void testmachine(){
+        ipv4 adress = new ipv4("10.0.0.10",Short.valueOf((short) 24) );
+        ipv4 gateway = new ipv4("10.0.0.1",Short.valueOf((short) 24) );
+
+        Machine m1 = new Machine( "HostTest",adress,116,gateway,"10AC-10F");
+        List <Machine> machineList =  new ArrayList<>(10);
+
+        RecyclerView recyV =  findViewById(R.id.MachineList);
+        adapter_machine adapter = new adapter_machine(machineList);
+
+        for (int i = 0; i <10; i++) {
+            adapter.machineAdd(List.of(m1));
+        }
+
+        recyV.setLayoutManager(new LinearLayoutManager(this)) ;
+        recyV.setAdapter(adapter);
+
+    }
+
 }

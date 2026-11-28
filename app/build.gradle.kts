@@ -45,7 +45,9 @@ android {
 
 dependencies {
     implementation(libs.activity.ktx)
+    implementation(libs.animated.vector.drawable)
     implementation(libs.appcompat)
+    implementation(libs.cardview)
     implementation(libs.commons.lang3)
     implementation(libs.constraintlayout)
     implementation(libs.firebase.auth)
@@ -53,6 +55,7 @@ dependencies {
     implementation(libs.lifecycle.livedata.ktx)
     implementation(libs.lifecycle.viewmodel.ktx)
     implementation(libs.material)
+    implementation(libs.recyclerview)
     implementation(libs.snmp4j)
     testImplementation(libs.junit)
     androidTestImplementation(libs.espresso.core)
