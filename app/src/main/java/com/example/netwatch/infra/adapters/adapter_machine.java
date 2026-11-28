@@ -62,8 +62,8 @@ public class adapter_machine extends RecyclerView.Adapter<adapter_machine.machin
     public void onBindViewHolder(@NonNull machineViewHolder holder, int position) {
         Machine machineItem = machineList.get(position);
 
-        holder.hostName.setText(machineItem.getNom());
-        holder.hostIP.setText(machineItem.getAdresse_ip().toString() );
+        holder.hostName.setText(machineItem.getHostname());
+        holder.hostIP.setText(machineItem.getIpAddress().toString() );
         holder.hostPort.setText( String.valueOf(machineItem.getPort())  );
         //TODO: retouch the status text setter here
         holder.hostStatus.setText("Up !");

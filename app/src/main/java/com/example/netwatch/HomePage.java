@@ -93,5 +93,13 @@ public class HomePage extends AppCompatActivity {
         recyV.setAdapter(adapter);
 
     }
+    private void setProfile(){
+        UserProfile profile = new UserProfile("10H","m00n-guardian","sun-guardian");
+        try {
+            snmpWalker walker = new snmpWalker(profile);
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
 
+    }
 }

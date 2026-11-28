@@ -9,25 +9,30 @@ public class Machine {
     //* Attributs   _________________________________________
     private Long id;
 
-    private  ipv4 adresse_ip , dns , pacerelle;
+    private  ipv4 ipAddress, dns , gateway;
     private int port;
-    private String nom;
-    private String adresse_mac;
+    private String hostname, os;
+    private String macAddress;
     private Short temperature;
     //* __________________________________________________
 
     //! Constructeur & Set-ers   __________________________________________________
 
-    public Machine( String n,ipv4 add, int port, ipv4 gtw,String mac ){
+    public Machine( String n,ipv4 add, int port, ipv4 gtw,String mac, String os ){
         //? Default Constructor
         //? Sets-up a machine object without dns and temperature data
 
-        setNom(n);
-        setAdresse_mac(mac);
-        setAdresse_ip(add);
+        setHostname(n);
+        setMacAddress(mac);
+        setIpAddress(add);
         setPort( port );
+        setOs(os);
 
-        setPacerelle(gtw);
+        setGateway(gtw);
+    }
+
+    public Machine( String n,ipv4 add, int port, ipv4 gtw,String mac){
+        this(n,add,port,gtw,mac,"Unknown");
     }
 
     public Machine(String n,ipv4 add, int port,ipv4  dns , ipv4 gtw,Short temp,String mac){
@@ -42,25 +47,28 @@ public class Machine {
         setTemperature(temp);
     }
 
-    public void setAdresse_ip(ipv4 adresse_ip) {
-        this.adresse_ip = adresse_ip;
+    public void setIpAddress(ipv4 ipAddress) {
+        this.ipAddress = ipAddress;
     }
     public void setDns(ipv4 dns) {
         this.dns = dns;
     }
-    public void setPacerelle(ipv4 pacerelle) {
-        this.pacerelle = pacerelle;
+    public void setGateway(ipv4 gateway) {
+        this.gateway = gateway;
     }
-    public void setNom(String nom) {
-        this.nom = nom;
+    public void setHostname(String hostname) {
+        this.hostname = hostname;
     }
-    public void setAdresse_mac(String adresse_mac) {
-        this.adresse_mac = adresse_mac;
+    public void setMacAddress(String macAddress) {
+        this.macAddress = macAddress;
     }
     public void setTemperature(Short temperature) {
         this.temperature = temperature;
     }
     public void setPort(int port) { this.port = port;   }
+    public void setOs(String os) {
+        this.os = os;
+    }
 
     //! ============================================================================
 
@@ -69,25 +77,28 @@ public class Machine {
     public Long getId() {
         return id;
     }
-    public ipv4 getAdresse_ip() {
-        return adresse_ip;
+    public ipv4 getIpAddress() {
+        return ipAddress;
     }
     public ipv4 getDns() {
         return dns;
     }
-    public ipv4 getPacerelle() {
-        return pacerelle;
+    public ipv4 getGateway() {
+        return gateway;
     }
-    public String getNom() {
-        return nom;
+    public String getHostname() {
+        return hostname;
     }
-    public String getAdresse_mac() {
-        return adresse_mac;
+    public String getMacAddress() {
+        return macAddress;
     }
     public Short getTemperature() {
         return temperature;
     }
     public int getPort() {  return port; }
+    public String getOs() {
+        return os;
+    }
     //? ============================================================================
 
 }
