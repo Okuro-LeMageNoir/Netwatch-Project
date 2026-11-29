@@ -8,37 +8,73 @@ public class UserProfile {
 
 
     //* Variables   _______________________________
-    final int default_port = 161;
+    static  int default_port = 161;
     private String securityName,authPass,privPass;
+    private ipv4Network network;
     private int[] ports;
+    private boolean bruteForce = false;
+        //? Variable that enables associated snmpWalker
+        //? to ignore networkScanner and ask every possible
+        //? Address with given ports
     //* ========================================
 
-    //! Constructeur et Setters ______________________
-    public UserProfile(String sName,String aPass,String pPass) {
-        int[] temp = {default_port};
+    //! Constructor et Setters ______________________
 
+    public UserProfile(
+            String sName,
+            String aPass,
+            String pPass,
+            ipv4Network network
+    ) {
+        this(sName,aPass,pPass,network,new int[]{default_port} );
+    }
+
+    public UserProfile(
+            String sName,
+            String aPass,
+            String pPass,
+            ipv4Network network,
+            int[] ports
+    ) {
         setSecurityName(sName);
         setAuthPass(aPass);
         setPrivPass(pPass);
-        setPorts( temp );
+        setNetwork(network);
+        setPorts(ports);
     }
 
     public void setSecurityName(String securityName) {
+        notBlankIsValid(securityName, "Security name");
         this.securityName = securityName;
     }
-
     public void setAuthPass(String authPass) {
+        notBlankIsValid(authPass, "Authentication password");
         this.authPass = authPass;
     }
-
     public void setPrivPass(String privPass) {
+        notBlankIsValid(privPass, "Privacy password");
         this.privPass = privPass;
     }
-
     public void setPorts(int[] ports) {
-        this.ports = ports;
+        portsAreValid(ports);
+        this.ports = ports.clone();
     }
+    public void setNetwork(ipv4Network network) {
+        if (network == null) {
+            throw new IllegalArgumentException("Network is null");
+        }
 
+        this.network = network;
+    }
+    private void setBruteForce(boolean bruteForce) {
+        this.bruteForce = bruteForce;
+    }
+    public void togleOnBruteForce(){
+        setBruteForce( true );
+    }
+    public void togleOffBruteForce(){
+        setBruteForce( false );
+    }
     //! ==============================================
 
     //? Getters ________________________________
@@ -55,8 +91,36 @@ public class UserProfile {
     }
 
     public int[] getPorts() {
-        return ports;
+        return ports.clone();
     }
     //? =========================================
+
+    //; Validators  _____________________________________________________
+        private static void notBlankIsValid(String value, String fieldName) {
+            if (value == null || value.trim().isEmpty()) {
+                throw new IllegalArgumentException(
+                        String.format("%s cannot be empty", fieldName)
+                );
+            }
+        }
+
+        private static void portsAreValid(int[] ports) {
+            if (ports == null || ports.length == 0) {
+                throw new IllegalArgumentException("At least one port is required");
+            }
+
+            for (int port : ports) {
+                portIsValid(port);
+            }
+        }
+
+        private static void portIsValid(int port) {
+            if (port < 1 || port > 65535) {
+                throw new IllegalArgumentException(
+                        String.format("Port %d is invalid", port)
+                );
+            }
+        }
+    //; ================================================================
 
 }
