@@ -4,7 +4,6 @@ import org.apache.commons.lang3.StringUtils;
 
 import androidx.annotation.NonNull;
 
-import java.lang.reflect.Array;
 import java.util.Arrays;
 import java.util.stream.Collectors;
 
@@ -12,36 +11,58 @@ import java.util.stream.Collectors;
 //* Record pour stocker les addresses Ip
 
 public record ipv4(Short[] address, Short mask) {
+    //! Constructor and Setters ______________________
     public ipv4(String add,Short mask) {
         this(split_ip(add),
                 mask);
     }
-    public ipv4(Short[] address,Short mask){
-        this.address      = address;
-        this.mask           = mask;
+    public ipv4(Short[] address, Short mask) {
+        addressIsValid( Arrays.toString(address) );
+        maskIsValid(mask);
+
+        for (Short octet : address) {
+            byteIsValid(octet);
+        }
+
+
+        this.address = address.clone();
+        this.mask = mask;
     }
 
+
+    //! ==========================================
+
     //? Methodes    ________________________________________________________________
-    private static Short[] split_ip(String ip){
-        //? Methode statique pour parse l'adresse IP dans le constructeur _________
-        //* Variables   _________________
+    private static Short[] split_ip(String ip) {
+        //? Static method to parse the ip address given to the constructor_________
+        addressIsValid(ip);
+        //* Variables   _______________________________
+        String[] ip_splited = ip.split("\\.", -1);
         Short[] result = new Short[4];
-        //* ===========================
-        int count = StringUtils.countMatches(ip,".");
-        if   (count== 3 ){
-            String[] ip_splited = ip.split("\\.");
+        //* ========================================
 
-            for(int i = 0 ; i < result.length; i++){
-                result[i] = Short.parseShort( ip_splited[i] );
+        try
+        {
+            for (int i = 0; i < result.length; i++) {
+                short octet = Short.parseShort(ip_splited[i]);
+                byteIsValid(octet);
+
+                result[i] = octet;
             }
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("IPv4 address  invalid", e);
+        }
 
-        }else throw new IllegalArgumentException("Adresse Ipv4 Invalide");
-
-        return  result ;
+        return result;
     }
 
     public Short[] getAddress(){
         return  this.address;
+    }
+    @Override
+    public Short[] address() {
+        return address.clone();
+        //? Returns the ip address as an array
     }
     public Short getMask(){
         return this.mask;
@@ -60,4 +81,28 @@ public record ipv4(Short[] address, Short mask) {
     }
 
     //? ===========================================================================
+
+    //; Validators  ______________________________________________________________
+        private static void byteIsValid(short octet) {
+            if (octet < 0 || octet > 255) {
+                throw new IllegalArgumentException( String.format("Byte %d  is invalid", octet ) );
+            }
+        }
+
+        private static void addressIsValid(String ip) {
+            String[] ip_splited = ip.split("\\.", -1);
+            if (ip == null || ip_splited.length != 4) {
+                throw new IllegalArgumentException("IPv4 address invalid");
+            }
+        }
+        private static void addressIsValid(String[] ip_splited){
+            addressIsValid( StringUtils.joinWith(".",ip_splited) );
+        }
+
+        private static void maskIsValid(Short mask) {
+            if (mask != null && (mask < 0 || mask > 32)) {
+                throw new IllegalArgumentException("Masque IPv4 invalide");
+            }
+        }
+    //; ========================================================================
 }
