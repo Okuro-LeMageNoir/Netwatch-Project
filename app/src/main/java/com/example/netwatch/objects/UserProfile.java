@@ -69,30 +69,34 @@ public class UserProfile {
     private void setBruteForce(boolean bruteForce) {
         this.bruteForce = bruteForce;
     }
-    public void togleOnBruteForce(){
+    public void toggleOnBruteForce(){
         setBruteForce( true );
     }
-    public void togleOffBruteForce(){
+    public void toggleOffBruteForce(){
         setBruteForce( false );
     }
     //! ==============================================
 
     //? Getters ________________________________
-    public String getSecurityName() {
-        return securityName;
-    }
+        public String getSecurityName() {
+            return securityName;
+        }
 
-    public String getAuthPass() {
-        return authPass;
-    }
+        public String getAuthPass() {
+            return authPass;
+        }
 
-    public String getPrivPass() {
-        return privPass;
-    }
+        public String getPrivPass() {
+            return privPass;
+        }
 
-    public int[] getPorts() {
-        return ports.clone();
-    }
+        public int[] getPorts() {
+            return ports.clone();
+        }
+
+        public boolean isBruteForce() {
+            return bruteForce;
+        }
     //? =========================================
 
     //; Validators  _____________________________________________________
