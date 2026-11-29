@@ -20,6 +20,7 @@ import com.example.netwatch.infra.snmpWalker;
 import com.example.netwatch.objects.Machine;
 import com.example.netwatch.objects.UserProfile;
 import com.example.netwatch.objects.ipv4;
+import com.example.netwatch.objects.ipv4Network;
 import com.google.firebase.auth.FirebaseAuth;
 
 import java.io.IOException;
@@ -94,7 +95,8 @@ public class HomePage extends AppCompatActivity {
 
     }
     private void setProfile(){
-        UserProfile profile = new UserProfile("10H","m00n-guardian","sun-guardian");
+        ipv4Network network = new ipv4Network("192.168.40.0",(short) 24 );
+        UserProfile profile = new UserProfile("10H","m00n-guardian","sun-guardian", network);
         try {
             snmpWalker walker = new snmpWalker(profile);
         } catch (IOException e) {
