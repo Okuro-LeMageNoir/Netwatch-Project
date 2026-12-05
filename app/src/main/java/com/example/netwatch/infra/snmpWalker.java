@@ -1,10 +1,17 @@
 package com.example.netwatch.infra;
 
+import android.util.Log;
+
+import com.example.netwatch.dao.snmpResponseListener_Dao;
 import com.example.netwatch.dao.snmpwalker_Dao;
-import com.example.netwatch.infra.snmpResponseListener;
+
 import com.example.netwatch.objects.UserProfile;
 import com.example.netwatch.objects.ipv4;
 import com.example.netwatch.objects.snmpResult;
+import com.example.netwatch.objects.discoveredTarget;
+import com.example.netwatch.objects.OIDs;
+
+import com.example.netwatch.infra.networkScanner;
 
 import org.snmp4j.Snmp;
 import org.snmp4j.PDU;
@@ -33,9 +40,16 @@ import org.snmp4j.smi.OctetString;
 import org.snmp4j.smi.UdpAddress;
 import org.snmp4j.smi.VariableBinding;
 import org.snmp4j.smi.Null;
-import org.snmp4j.smi.SMIConstants;
 
 import org.snmp4j.transport.DefaultUdpTransportMapping;
+
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.CompletionService;
+import java.util.concurrent.ExecutorCompletionService;
+import java.util.concurrent.Future;
+import java.util.concurrent.ExecutionException;
+
 
 import java.io.IOException;
 import java.net.SocketTimeoutException;
@@ -43,7 +57,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+import java.util.Set;
+import java.util.LinkedHashSet;
+import java.util.Collections;
 
+
+/**
+ * SNMPv3 walker based on SNMP4J.
+ * @see <a href="https://www.snmp4j.org/doc/">SNMP4J API documentation</a>
+ */
 public class snmpWalker implements snmpwalker_Dao, AutoCloseable {
 
     //* ============================================================
@@ -58,43 +80,49 @@ public class snmpWalker implements snmpwalker_Dao, AutoCloseable {
         }
 
         //! Static Variables    _____________________________________________
-            private static final int DEFAULT_TIMEOUT = 3000;
-            private static final int DEFAULT_RETRIES = 2;
-            private static final int DEFAULT_MAX_REPETITIONS = 10;
+            private static final int DEFAULT_TIMEOUT = 1500;
+            private static final int DEFAULT_RETRIES = 3;
+            private static final int DEFAULT_MAX_REPETITIONS = 20;
 
             // Limite de sécurité pour éviter les parcours infinis
             private static final int MAX_BULK_REQUESTS = 10000;
+            private static final String LOG_TAG = "SNMP_Test";
         //! =============================================================
 
          //* Attributes ___________________________________________________
             private final UserProfile userProfile;
-
             private Snmp snmp;
             private TransportMapping<UdpAddress> transport;
-
             private List<OID> oids = new ArrayList<>();
                 //? Hosts the OIDs to be interrogated by
             private RequestType requestType = RequestType.GETBULK;
-
             private Class<? extends AuthGeneric> authProtocol = AuthSHA.class;
             private Class<? extends PrivacyGeneric> privProtocol = PrivAES128.class;
-
-            private snmpResponseListener listener;
-
+            private snmpResponseListener_Dao listener;
             private ipv4 defaultAddress;
-
             private int timeout = DEFAULT_TIMEOUT;
             private int retries = DEFAULT_RETRIES;
             private int maxRepetitions = DEFAULT_MAX_REPETITIONS;
-
             private boolean closed = false;
                 //* Registers if the session is closed not
                 //* returned by isClosed()
 
 
-    // ============================================================
-    // Constructeurs
-    // ============================================================
+            //? Discovery attributes __________________________
+                private final networkScanner scanner = new networkScanner();
+                private final List<discoveredTarget> discoveredTargets =
+                        Collections.synchronizedList(new ArrayList<>());
+                private final ExecutorService operationExecutor =
+                        Executors.newSingleThreadExecutor();
+                private static final int DISCOVERY_THREADS = 32;
+                private static final int DISCOVERY_BATCH_SIZE = 128;
+
+            //? ===============================================
+
+
+    //! ============================================================
+    //! Constructors
+    //! ============================================================
 
     public snmpWalker(UserProfile userProfile) throws IOException {
 
@@ -267,7 +295,7 @@ public class snmpWalker implements snmpwalker_Dao, AutoCloseable {
     // Configuration générale
     // ============================================================
 
-    public void setListener(snmpResponseListener listener) {
+    public void setListener(snmpResponseListener_Dao listener) {
 
         this.listener = Objects.requireNonNull(listener);
     }
@@ -415,12 +443,18 @@ public class snmpWalker implements snmpwalker_Dao, AutoCloseable {
         UserTarget<UdpAddress> target = createTarget(address, port);
             //? Initialize a Target object from snmp4j
 
+
         if (requestType == RequestType.GETBULK) {
 
             if (asynchronous) {
                 startBulkAsync(address, port, target, 0);
             } else {
-                startBulkSync(address, port, target);
+                try {
+                    startBulkSync(address, port, target);
+                    listener.onComplete();
+                } catch (Exception e) {
+                    notifyError(e);
+                }
             }
 
         } else {
@@ -436,9 +470,15 @@ public class snmpWalker implements snmpwalker_Dao, AutoCloseable {
             setOID(pdu, oids);
 
             if (asynchronous) {
-                sendAsync(pdu, target);
+                sendAsync(pdu, target, address, port);
+
             } else {
-                sendSync(pdu, target, address, port);
+                try {
+                    sendSync(pdu, target, address, port);
+                    listener.onComplete();
+                } catch (Exception e) {
+                    notifyError(e);
+                }
             }
         }
     }
@@ -450,24 +490,328 @@ public class snmpWalker implements snmpwalker_Dao, AutoCloseable {
         sendMSG(address, true);
     }
 
+// ============================================================
+// Messages to discovered targets
+// ============================================================
+
+    @Override
+    public void sendMSG() {
+        //? Default mode is asynchronous
+        sendMSG(true);
+    }
 
     @Override
     public void sendMSG(boolean asynchronous) {
 
-        if (defaultAddress == null) {
+        ensureReady();
+
+        List<discoveredTarget> targets = getDiscoveredTargets();
+
+        if (targets.isEmpty()) {
             throw new IllegalStateException(
-                    "Aucune adresse par défaut configurée"
+                    "No discovered SNMP target. Call discover() first."
             );
         }
 
-        sendMSG(defaultAddress, asynchronous);
+        Runnable task = () -> {
+
+            try {
+
+                for (discoveredTarget target : targets) {
+                    try {
+
+                        sendTargetSync(
+                                target.getAddress(),
+                                target.getPort()
+                        );
+                    } catch (Exception e) {
+                        //? Continue with the next discovered target
+                        notifyError(e);
+                    }
+                }
+
+                listener.onComplete();
+            } catch (Exception e) {
+
+                notifyError(e);
+            }
+        };
+
+        if (asynchronous) {
+            operationExecutor.execute(task);
+        } else {
+            task.run();
+        }
     }
 
 
-    @Override
-    public void sendMSG() {
+//? Send configured requests to one discovered target
 
-        sendMSG(true);
+    private void sendTargetSync(ipv4 address, int port)
+            throws IOException {
+
+        UserTarget<UdpAddress> target =
+                createTarget(address, port);
+
+        if (requestType == RequestType.GETBULK) {
+
+            startBulkSync(address, port, target);
+
+        } else {
+
+            ScopedPDU pdu = new ScopedPDU();
+
+            if (requestType == RequestType.GET) {
+                pdu.setType(PDU.GET);
+            } else {
+                pdu.setType(PDU.GETNEXT);
+            }
+
+            setOID(pdu, oids);
+
+            ResponseEvent event = snmp.send(pdu, target);
+
+            if (event == null || event.getResponse() == null) {
+                throw new SocketTimeoutException(
+                        "SNMP timeout for " + address + ":" + port
+                );
+            }
+
+            PDU response = event.getResponse();
+
+            checkResponse(response);
+
+            processResponse(response, address, port);
+        }
+    }
+
+// ============================================================
+
+
+    public void discover() {
+        //? Default discovery mode is asynchronous
+        discover(true);
+    }
+
+    public void discover(boolean asynchronous) {
+
+        ensureSessionReady();
+
+        Runnable task = this::performDiscovery;
+
+        if (asynchronous) {
+            operationExecutor.execute(task);
+        } else {
+            task.run();
+        }
+    }
+    private void performDiscovery() {
+
+        try {
+
+            discoveredTargets.clear();
+
+            //? Generate candidate addresses
+
+            List<ipv4> addresses;
+
+            if (userProfile.isBruteForce()) {
+
+                addresses = scanner.getAddresses(
+                        userProfile.getNetwork()
+                );
+
+            } else {
+
+                addresses = scanner.pingRange(
+                        userProfile.getNetwork()
+                );
+                Log.i(LOG_TAG,"The targets are"+addresses);
+            }
+
+            //? Prepare discovery OIDs
+
+            List<OID> discoveryOIDs = new ArrayList<>();
+
+            discoveryOIDs.add(
+                    new OID(OIDs.SYS_OBJECT_ID.getOid())
+            );
+
+            discoveryOIDs.add(
+                    new OID(OIDs.SYS_DESCR.getOid())
+            );
+
+            //? Interrogate configured ports
+
+            int[] ports = userProfile.getPorts();
+
+            ExecutorService workers =
+                    Executors.newFixedThreadPool(DISCOVERY_THREADS);
+
+            CompletionService<DiscoveryResult> completion =
+                    new ExecutorCompletionService<>(workers);
+
+            try {
+
+                for (int start = 0;
+                     start < addresses.size();
+                     start += DISCOVERY_BATCH_SIZE) {
+
+                    int end = Math.min(
+                            start + DISCOVERY_BATCH_SIZE,
+                            addresses.size()
+                    );
+
+                    int submitted = 0;
+
+                    for (int i = start; i < end; i++) {
+
+                        ipv4 address = addresses.get(i);
+
+                        for (int port : ports) {
+
+                            completion.submit(() ->
+                                    probeTarget(
+                                            address,
+                                            port,
+                                            discoveryOIDs
+                                    )
+                            );
+
+                            submitted++;
+                        }
+                    }
+
+                    //? Collect current batch
+
+                    for (int i = 0; i < submitted; i++) {
+
+                        try {
+
+                            Future<DiscoveryResult> future =
+                                    completion.take();
+
+                            DiscoveryResult result = future.get();
+
+                            if (result != null) {
+
+                                if (!discoveredTargets.contains(result.target)) {
+                                    discoveredTargets.add(result.target);
+                                }
+
+                                for (snmpResult response : result.results) {
+                                    notifyResponse(response);
+                                }
+                            }
+
+                        } catch (ExecutionException e) {
+                            //? A failed target must not stop discovery
+                        }
+                    }
+                }
+
+            } finally {
+                workers.shutdownNow();
+            }
+
+            listener.onComplete();
+
+        } catch (InterruptedException e) {
+
+            Thread.currentThread().interrupt();
+            notifyError(e);
+
+        } catch (Exception e) {
+
+            notifyError(e);
+        }
+    }
+    //? Probe one address and one UDP port
+
+    private DiscoveryResult probeTarget(
+            ipv4 address,
+            int port,
+            List<OID> discoveryOIDs
+    ) {
+
+        try {
+
+            UserTarget<UdpAddress> target =
+                    createTarget(address, port);
+
+            ScopedPDU pdu = new ScopedPDU();
+
+            pdu.setType(PDU.GET);
+
+            setOID(pdu, discoveryOIDs);
+
+            ResponseEvent event = snmp.send(pdu, target);
+
+            if (event == null || event.getResponse() == null) {
+                return null;
+            }
+
+            PDU response = event.getResponse();
+
+            if (response.getErrorStatus() != PDU.noError) {
+                return null;
+            }
+
+            List<snmpResult> results = new ArrayList<>();
+
+            boolean validSysObjectID = false;
+
+            for (VariableBinding binding : response.getVariableBindings()) {
+
+                if (binding.getVariable() instanceof Null
+                        && Null.isExceptionSyntax(
+                        binding.getVariable().getSyntax()
+                )) {
+                    continue;
+                }
+
+                if (binding.getOid().equals(
+                        new OID(OIDs.SYS_OBJECT_ID.getOid())
+                )) {
+                    validSysObjectID = true;
+                }
+
+                results.add(
+                        new snmpResult(
+                                address,
+                                port,
+                                binding.getOid(),
+                                binding.getVariable()
+                        )
+                );
+            }
+
+            //? A valid sysObjectID confirms an SNMP agent response
+
+            if (!validSysObjectID) {
+                return null;
+            }
+
+            return new DiscoveryResult(
+                    new discoveredTarget(address, port),
+                    results
+            );
+
+        } catch (Exception ignored) {
+
+            //? No response or invalid SNMP credentials
+            return null;
+        }
+    }
+
+
+//? Return a copy of discovered targets
+
+    public List<discoveredTarget> getDiscoveredTargets() {
+
+        synchronized (discoveredTargets) {
+            return new ArrayList<>(discoveredTargets);
+        }
     }
 
 
@@ -477,7 +821,9 @@ public class snmpWalker implements snmpwalker_Dao, AutoCloseable {
 
     private void sendAsync(
             ScopedPDU pdu,
-            UserTarget<UdpAddress> target
+            UserTarget<UdpAddress> target,
+            ipv4 address,
+            int port
     ) {
 
         try {
@@ -506,10 +852,7 @@ public class snmpWalker implements snmpwalker_Dao, AutoCloseable {
 
                                 checkResponse(response);
 
-                                processResponse(
-                                        response,
-                                        target.getAddress()
-                                );
+                                processResponse(response, address, port);
 
                                 listener.onComplete();
 
@@ -537,31 +880,30 @@ public class snmpWalker implements snmpwalker_Dao, AutoCloseable {
             UserTarget<UdpAddress> target,
             ipv4 address,
             int port
-    ) {
+    ) throws IOException {
 
-        try {
+        ResponseEvent event = snmp.send(pdu, target);
 
-            ResponseEvent event = snmp.send(pdu, target);
-
-            PDU response = event.getResponse();
-
-            if (response == null) {
-                throw new SocketTimeoutException(
-                        "Délai SNMP dépassé"
-                );
-            }
-
-            checkResponse(response);
-
-            processResponse(response, address, port);
-
-            listener.onComplete();
-
-        } catch (Exception e) {
-
-            notifyError(e);
+        if (event == null || event.getResponse() == null) {
+            throw new SocketTimeoutException(
+                    "Délai SNMP dépassé"
+            );
         }
+
+        PDU response = event.getResponse();
+
+        checkResponse(response);
+
+        processResponse(response, address, port);
     }
+
+
+        private void notifyResponse(snmpResult result) {
+
+            if (listener != null) {
+                listener.onResponse(result);
+            }
+        }
 
 
     // ============================================================
@@ -572,61 +914,52 @@ public class snmpWalker implements snmpwalker_Dao, AutoCloseable {
             ipv4 address,
             int port,
             UserTarget<UdpAddress> target
-    ) {
+    ) throws IOException {
 
-        try {
+        for (OID root : oids) {
 
-            for (OID root : oids) {
+            OID cursor = new OID(root);
 
-                OID cursor = new OID(root);
+            int requestCount = 0;
 
-                int requestCount = 0;
+            boolean finished = false;
 
-                boolean finished = false;
+            while (!finished) {
 
-                while (!finished) {
-
-                    if (++requestCount > MAX_BULK_REQUESTS) {
-                        throw new IOException(
-                                "Limite de parcours GETBULK atteinte"
-                        );
-                    }
-
-                    ScopedPDU pdu = createBulkPDU(cursor);
-
-                    ResponseEvent event = snmp.send(pdu, target);
-
-                    PDU response = event.getResponse();
-
-                    if (response == null) {
-                        throw new SocketTimeoutException(
-                                "Délai GETBULK dépassé"
-                        );
-                    }
-
-                    checkResponse(response);
-
-                    OID nextCursor = processBulkResponse(
-                            response,
-                            root,
-                            cursor,
-                            address,
-                            port
+                if (++requestCount > MAX_BULK_REQUESTS) {
+                    throw new IOException(
+                            "Limite de parcours GETBULK atteinte"
                     );
+                }
 
-                    if (nextCursor == null) {
-                        finished = true;
-                    } else {
-                        cursor = nextCursor;
-                    }
+                ScopedPDU pdu = createBulkPDU(cursor);
+
+                ResponseEvent event = snmp.send(pdu, target);
+
+                if (event == null || event.getResponse() == null) {
+                    throw new SocketTimeoutException(
+                            "Délai GETBULK dépassé"
+                    );
+                }
+
+                PDU response = event.getResponse();
+
+                checkResponse(response);
+
+                OID nextCursor = processBulkResponse(
+                        response,
+                        root,
+                        cursor,
+                        address,
+                        port
+                );
+
+                if (nextCursor == null) {
+                    finished = true;
+                } else {
+                    cursor = nextCursor;
                 }
             }
-
-            listener.onComplete();
-
-        } catch (Exception e) {
-
-            notifyError(e);
         }
     }
 
@@ -773,25 +1106,6 @@ public class snmpWalker implements snmpwalker_Dao, AutoCloseable {
 
     private void processResponse(
             PDU response,
-            UdpAddress source
-    ) {
-
-        for (VariableBinding binding : response.getVariableBindings()) {
-
-            listener.onResponse(
-                    new snmpResult(
-                            defaultAddress,
-                            source.getPort(),
-                            binding.getOid(),
-                            binding.getVariable()
-                    )
-            );
-        }
-    }
-
-
-    private void processResponse(
-            PDU response,
             ipv4 address,
             int port
     ) {
@@ -860,7 +1174,6 @@ public class snmpWalker implements snmpwalker_Dao, AutoCloseable {
         );
     }
 
-
     private boolean isWithinSubtree(OID root, OID candidate) {
 
         if (candidate.size() < root.size()) {
@@ -893,7 +1206,6 @@ public class snmpWalker implements snmpwalker_Dao, AutoCloseable {
         }
     }
 
-
     private void notifyError(Exception exception) {
 
         if (listener != null) {
@@ -903,25 +1215,27 @@ public class snmpWalker implements snmpwalker_Dao, AutoCloseable {
 
 
     private void ensureReady() {
-        //* A method to check if
-        if (closed || snmp == null ) {
 
+        ensureSessionReady();
+
+        if (oids.isEmpty()) {
             throw new IllegalStateException(
-                    "SNMO Session is either closed or not Initialized"
+                    "No OID assigned"
+            );
+        }
+    }
+
+    private void ensureSessionReady() {
+
+        if (closed || snmp == null) {
+            throw new IllegalStateException(
+                    "SNMP session is either closed or not initialized"
             );
         }
 
         if (listener == null) {
-
             throw new IllegalStateException(
-                    "No SNMPListener assigned :/"
-            );
-        }
-
-        if (oids.isEmpty()) {
-
-            throw new IllegalStateException(
-                    "No OID assigned"
+                    "No SNMP listener assigned"
             );
         }
     }
@@ -938,6 +1252,8 @@ public class snmpWalker implements snmpwalker_Dao, AutoCloseable {
 
             closed = true;
 
+            operationExecutor.shutdownNow();
+
             if (snmp != null) {
                 snmp.close();
             }
@@ -947,5 +1263,22 @@ public class snmpWalker implements snmpwalker_Dao, AutoCloseable {
     public boolean isClosed(){
         return closed;
     }
+
+    //! Internal Classes :  ____________________________
+        //* Is used here to avoid call-out trought threads
+    private static class DiscoveryResult {
+
+        private final discoveredTarget target;
+        private final List<snmpResult> results;
+
+        private DiscoveryResult(
+                discoveredTarget target,
+                List<snmpResult> results
+        ) {
+            this.target = target;
+            this.results = results;
+        }
+    }
+
 
 }

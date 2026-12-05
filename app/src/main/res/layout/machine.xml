@@ -78,11 +78,12 @@
                 app:srcCompat="@drawable/baseline_computer_24" />
 
             <TextView
-                android:id="@+id/CPU"
-                android:layout_width="40dp"
-                android:layout_height="15dp"
+                android:id="@+id/diskspace"
+                android:layout_width="45dp"
+                android:layout_height="16dp"
                 android:text="CPU"
-                app:layout_constraintStart_toStartOf="@+id/src_Port"
+                android:textAlignment="textEnd"
+                app:layout_constraintEnd_toEndOf="@+id/src_Port"
                 app:layout_constraintTop_toTopOf="@+id/hostname" />
         </androidx.constraintlayout.widget.ConstraintLayout>
     </androidx.cardview.widget.CardView>

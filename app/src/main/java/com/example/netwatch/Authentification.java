@@ -112,7 +112,7 @@ public class Authentification extends AppCompatActivity {
                 .addOnFailureListener(e -> {
 
                     // Authentification échouée
-                    e.printStackTrace();
+                    Log.i("AUTH_TEST",e.toString());
 
                 });
     }

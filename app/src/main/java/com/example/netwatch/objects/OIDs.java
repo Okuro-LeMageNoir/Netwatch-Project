@@ -11,8 +11,9 @@ public enum OIDs {
     SYS_CONTACT("1.3.6.1.2.1.1.4.0"),
     SYS_NAME("1.3.6.1.2.1.1.5.0"),
         //* Gets the Hostname
-    SYS_LOCATION("1.3.6.1.2.1.1.6.0");
-        //* Gets the annoted Location
+    SYS_LOCATION("1.3.6.1.2.1.1.6.0"),
+    SYS_MEM_FREE_KB("1.3.6.1.4.1.2021.4.11.0");
+        //* Net-SNMP memAvail.1: available memory space in KB (index depends on snmpd configuration)
     private final String oid;
 
     OIDs(String oid) {

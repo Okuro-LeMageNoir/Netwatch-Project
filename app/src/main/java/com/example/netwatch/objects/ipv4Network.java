@@ -17,8 +17,8 @@ public class ipv4Network {
 
     //! Constructeur & Setters   ____________________
         public ipv4Network(String network,short mask) {
-            setNetwork_address(network);
             setMask(mask);
+            setNetwork_address(network);
         }
 
     public ipv4Network(String network) {

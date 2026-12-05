@@ -1,5 +1,7 @@
 package com.example.netwatch.objects;
 
+import java.time.Duration;
+
 public class Machine {
 
     //? Default attributes  __________________________________
@@ -14,6 +16,8 @@ public class Machine {
     private String hostname, os;
     private String macAddress;
     private Short temperature;
+    private Duration upTime;
+    private Long memSpaceRemainingKB;
     //* __________________________________________________
 
     //! Constructeur & Set-ers   __________________________________________________
@@ -69,6 +73,8 @@ public class Machine {
     public void setOs(String os) {
         this.os = os;
     }
+    public void setUpTime(Duration upTime) { this.upTime = upTime; }
+    public void setMemSpaceRemainingKB(Long memSpaceRemainingKB) { this.memSpaceRemainingKB = memSpaceRemainingKB; }
 
     //! ============================================================================
 
@@ -99,6 +105,8 @@ public class Machine {
     public String getOs() {
         return os;
     }
+    public Duration getUpTime() { return upTime; }
+    public Long getMemSpaceRemainingKB() { return memSpaceRemainingKB; }
     //? ============================================================================
 
 }

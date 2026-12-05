@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "710549859413",
+    "firebase_url": "https://netwatch-e59f2-default-rtdb.europe-west1.firebasedatabase.app",
+    "project_id": "netwatch-e59f2",
+    "storage_bucket": "netwatch-e59f2.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:710549859413:android:1cc9fb916cfbf058cc38dc",
+        "android_client_info": {
+          "package_name": "com.example.netwatch"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBV534csu7s1BE4c54yKpBcenDXtTt_koA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

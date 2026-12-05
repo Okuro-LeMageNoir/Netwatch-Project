@@ -17,7 +17,7 @@ public record ipv4(Short[] address, Short mask) {
                 mask);
     }
     public ipv4(Short[] address, Short mask) {
-        addressIsValid( Arrays.toString(address) );
+        addressIsValid( address );
         maskIsValid(mask);
 
         for (Short octet : address) {
@@ -77,7 +77,7 @@ public record ipv4(Short[] address, Short mask) {
                                 .collect( Collectors.joining(".") );
         //; passe le tableau en format X.X.X.X et en String
 
-        return str+"/"+this.getMask().toString();
+        return this.getMask() == null ? str : str+"/"+this.getMask() ;
     }
 
     //? ===========================================================================
@@ -95,7 +95,7 @@ public record ipv4(Short[] address, Short mask) {
                 throw new IllegalArgumentException("IPv4 address invalid");
             }
         }
-        private static void addressIsValid(String[] ip_splited){
+        private static void addressIsValid(Short[] ip_splited){
             addressIsValid( StringUtils.joinWith(".",ip_splited) );
         }
 

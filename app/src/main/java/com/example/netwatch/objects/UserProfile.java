@@ -90,6 +90,10 @@ public class UserProfile {
             return privPass;
         }
 
+        public ipv4Network getNetwork() {
+            return network;
+        }
+
         public int[] getPorts() {
             return ports.clone();
         }
